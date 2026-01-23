@@ -1,4 +1,5 @@
 from google.cloud import storage
+from google.cloud.exceptions import NotFound
 from app.config import config
 import logging
 
@@ -34,25 +35,26 @@ def upload_file_to_gcs(file_obj, filename, content_type):
     logging.info(f"File {filename} uploaded to {bucket_name}.")
     return blob.name
 
-def download_file_from_gcs(filename):
+def stream_file_from_gcs(filename):
     """
-    Downloads a file from GCS as bytes.
+    Streams a file from GCS.
 
     Args:
         filename: The name of the file to download.
 
     Returns:
-        A tuple containing (file content as bytes, content_type).
+        A tuple containing (file-like object, content_type).
         Returns (None, None) if file not found.
     """
     bucket = get_bucket()
     blob = bucket.blob(filename)
 
-    if not blob.exists():
+    try:
+        blob.reload() # Fetch metadata and check existence
+    except NotFound:
         return None, None
 
-    blob.reload() # Fetch metadata
-    return blob.download_as_bytes(), blob.content_type
+    return blob.open("rb"), blob.content_type
 
 def list_files_in_gcs():
     """
