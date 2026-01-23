@@ -70,14 +70,12 @@ def list_files_in_gcs():
     bucket = get_bucket()
     blobs = bucket.list_blobs()
 
-    files = []
-    for blob in blobs:
-        files.append({
-            "name": blob.name,
-            "size": blob.size,
-            "content_type": blob.content_type,
-            "updated": blob.updated
-        })
+    files = [{
+        "name": blob.name,
+        "size": blob.size,
+        "content_type": blob.content_type,
+        "updated": blob.updated
+    } for blob in blobs]
 
     return files
 
