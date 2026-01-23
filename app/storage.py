@@ -60,15 +60,19 @@ def download_file_from_gcs(filename):
     blob.reload() # Fetch metadata
     return blob.download_as_bytes(), blob.content_type
 
-def list_files_in_gcs():
+def list_files_in_gcs(max_results=50, page_token=None):
     """
-    Lists files in the GCS bucket.
+    Lists files in the GCS bucket with pagination.
+
+    Args:
+        max_results (int): Maximum number of files to return.
+        page_token (str): Token for the page to retrieve.
 
     Returns:
-        A list of dictionaries containing file metadata.
+        tuple: (list of file metadata dicts, next_page_token string or None)
     """
     bucket = get_bucket()
-    blobs = bucket.list_blobs()
+    blobs = bucket.list_blobs(max_results=max_results, page_token=page_token, page_size=max_results)
 
     files = []
     for blob in blobs:
@@ -79,7 +83,7 @@ def list_files_in_gcs():
             "updated": blob.updated
         })
 
-    return files
+    return files, blobs.next_page_token
 
 def delete_file_from_gcs(filename):
     """

@@ -92,14 +92,14 @@ def download_file(filename: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/files")
-def list_files():
+def list_files(max_results: int = 50, page_token: Optional[str] = None):
     """
-    List all files in the GCS bucket.
+    List files in the GCS bucket with pagination.
     """
     try:
-        logger.info("Listing files")
-        files = list_files_in_gcs()
-        return {"files": files}
+        logger.info(f"Listing files with max_results={max_results}, page_token={page_token}")
+        files, next_page_token = list_files_in_gcs(max_results=max_results, page_token=page_token)
+        return {"files": files, "next_page_token": next_page_token}
     except Exception as e:
         logger.error(f"Error listing files: {e}")
         raise HTTPException(status_code=500, detail=str(e))
