@@ -4,12 +4,18 @@ import logging
 
 # Initialize the GCS client
 # We assume ADC (Application Default Credentials) are set up in the environment
-storage_client = storage.Client()
-bucket_name = config.BUCKET_NAME
+storage_client = None
+
+def get_storage_client():
+    global storage_client
+    if storage_client is None:
+        storage_client = storage.Client()
+    return storage_client
 
 def get_bucket():
     """Retrieve the bucket object."""
-    return storage_client.bucket(bucket_name)
+    client = get_storage_client()
+    return client.bucket(config.BUCKET_NAME)
 
 def upload_file_to_gcs(file_obj, filename, content_type):
     """
