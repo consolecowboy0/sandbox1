@@ -1,4 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
 import logging
 
@@ -7,6 +8,20 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="GCS Dropbox API")
+
+# Configure CORS
+origins = [
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.post("/upload")
 def upload_file(file: UploadFile = File(...)):

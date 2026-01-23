@@ -15,15 +15,30 @@ def check_environment():
         print("\033[91m[ERROR] BUCKET_NAME is not set in the environment or .env file.\033[0m")
         print("Please set BUCKET_NAME to your Google Cloud Storage bucket name.")
         return False
-        
-    google_creds = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
-    if not google_creds:
-        print("\033[93m[INFO] GOOGLE_APPLICATION_CREDENTIALS not set. Using Application Default Credentials.\033[0m")
+
+    # Auto-detect accessible credentials file
+    potential_creds = ["credentials.json", "service_account.json"]
+    found_creds = None
+    
+    # Check if GOOGLE_APPLICATION_CREDENTIALS is already set
+    if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+        found_creds = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
     else:
-        if not os.path.exists(google_creds):
-             print(f"\033[91m[ERROR] GOOGLE_APPLICATION_CREDENTIALS file not found at: {google_creds}\033[0m")
+        # Check local files
+        for f in potential_creds:
+            if os.path.exists(f):
+                found_creds = os.path.abspath(f)
+                os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = found_creds
+                break
+
+    if not found_creds:
+        print("\033[93m[INFO] No credentials file found. Using Application Default Credentials (ADC).\033[0m")
+        print("\033[90mTip: You can place a 'credentials.json' file in this folder to use specific service account keys.\033[0m")
+    else:
+        if not os.path.exists(found_creds):
+             print(f"\033[91m[ERROR] GOOGLE_APPLICATION_CREDENTIALS file not found at: {found_creds}\033[0m")
              return False
-        print(f"\033[92m[INFO] Using credentials from: {google_creds}\033[0m")
+        print(f"\033[92m[INFO] Using credentials from: {found_creds}\033[0m")
 
     return True
 

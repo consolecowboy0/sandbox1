@@ -213,3 +213,4 @@ __marimo__/
 *.tfvars
 .terraform.lock.hcl
 terraform.tfstate.d/
+credentials.json

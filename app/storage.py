@@ -37,7 +37,7 @@ def upload_file_to_gcs(file_obj, filename, content_type):
 
     blob.upload_from_file(file_obj, content_type=content_type)
 
-    logging.info(f"File {filename} uploaded to {bucket_name}.")
+    logging.info(f"File {filename} uploaded to {config.BUCKET_NAME}.")
     return blob.name
 
 def download_file_from_gcs(filename):
@@ -98,5 +98,5 @@ def delete_file_from_gcs(filename):
         return False
 
     blob.delete()
-    logging.info(f"File {filename} deleted from {bucket_name}.")
+    logging.info(f"File {filename} deleted from {config.BUCKET_NAME}.")
     return True

@@ -52,17 +52,40 @@ python generate_hash.py
 Copy the outputted hash into your `.env` file as `ADMIN_PASSWORD_HASH`.
 
 ### 5. Google Cloud Authentication
-The API uses **Application Default Credentials (ADC)** to access GCS. You must be authenticated locally:
+You have two options for authentication:
+
+**Option A: Simple Setup (Service Account Key)** - *Recommended for beginners*
+1.  Go to the [Google Cloud Console > IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts).
+2.  Select your project.
+3.  Click on an existing service account (or create one) that has `Storage Object Admin` permissions.
+4.  Go to the **Keys** tab -> **Add Key** -> **Create new key** -> **JSON**.
+5.  A file will download to your computer.
+6.  Rename this file to `credentials.json` and move it into this project's root folder (same folder as `boot.py`).
+7.  The app will automatically find and use it!
+
+**Option B: Advanced Setup (gcloud CLI)**
+If you have the Google Cloud SDK installed, you can authenticate your machine directly involving no files:
 ```bash
 gcloud auth application-default login
 ```
-Ensure the authenticated account has `Storage Object Admin` permissions on the bucket.
 
 ---
 
 ## Usage
 
-### Running the Dashboard (Frontend)
+### Quick Start (Recommended)
+You can start both the Dashboard (Flask) and Storage API (FastAPI) concurrently using the `boot.py` script:
+```bash
+python boot.py
+```
+This script checks your environment and launches both services.
+*   **Front End**: [http://localhost:5000](http://localhost:5000)
+*   **Back End**: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+### Manual Start
+Alternatively, you can run each service individually:
+
+#### Running the Dashboard (Frontend)
 The dashboard provides the user interface.
 ```bash
 python app.py
@@ -91,6 +114,7 @@ uvicorn app.main:app --reload
 
 ```text
 .
+├── boot.py             # Main entry point (starts both services)
 ├── app.py              # Flask Dashboard entry point
 ├── generate_hash.py    # Password hashing utility
 ├── app/                # FastAPI Application Package
