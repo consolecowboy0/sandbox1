@@ -1,5 +1,6 @@
 import sys
 import os
+import io
 from unittest.mock import MagicMock
 
 # --- Mocking GCS before app import ---
@@ -70,7 +71,12 @@ def test_list_files():
 def test_download_file():
     # Setup
     mock_blob.exists.return_value = True
-    mock_blob.download_as_bytes.return_value = b"test content"
+
+    # Mock the file object returned by open()
+    # Use BytesIO to simulate a real file object
+    real_file_obj = io.BytesIO(b"test content")
+
+    mock_blob.open.return_value = real_file_obj
     mock_blob.content_type = "text/plain"
 
     # Action
@@ -80,7 +86,7 @@ def test_download_file():
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+    mock_blob.reload.assert_called()
 
 def test_download_file_not_found():
     # Setup

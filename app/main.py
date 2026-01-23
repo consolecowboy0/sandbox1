@@ -1,4 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Body
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
 import logging
@@ -80,11 +81,11 @@ def download_file(filename: str):
     """
     try:
         logger.info(f"Downloading file: {filename}")
-        content, content_type = download_file_from_gcs(filename)
-        if content is None:
+        file_obj, content_type = download_file_from_gcs(filename)
+        if file_obj is None:
             raise HTTPException(status_code=404, detail="File not found")
 
-        return Response(content=content, media_type=content_type)
+        return StreamingResponse(file_obj, media_type=content_type)
     except HTTPException:
         raise
     except Exception as e:
@@ -137,8 +138,10 @@ def log_food(item: FoodItem):
         
         # 1. Try to get existing log
         try:
-            content, _ = download_file_from_gcs(filename)
-            if content:
+            file_obj, _ = download_file_from_gcs(filename)
+            if file_obj:
+                with file_obj as f:
+                    content = f.read()
                 current_log = json.loads(content)
             else:
                 current_log = []
@@ -178,10 +181,12 @@ def get_daily_log(date: Optional[str] = None):
             
         filename = f"calories/{date}.json"
         
-        content, _ = download_file_from_gcs(filename)
-        if not content:
+        file_obj, _ = download_file_from_gcs(filename)
+        if not file_obj:
             return {"items": [], "total_calories": 0}
             
+        with file_obj as f:
+            content = f.read()
         items = json.loads(content)
         total_calories = sum(item.get("calories", 0) for item in items)
         
