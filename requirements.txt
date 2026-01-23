@@ -9,4 +9,5 @@ httpx
 Flask
 Flask-Login
 Flask-Bcrypt
-python-dotenv
+google-generativeai
+pydantic

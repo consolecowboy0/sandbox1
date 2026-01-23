@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block title %}Calorie Tracker | Portal{% endblock %}
+
+{% block head %}
+<style>
+    /* Gradient Text */
+    .gradient-text {
+        background: linear-gradient(to right, #ec4899 0%, #8b5cf6 100%);
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    /* Glass Effects -> Tech Panel */
+    .glass-panel {
+        background: white;
+        border: 2px solid #e2e8f0;
+        box-shadow: none;
+    }
+
+    /* Chat Messages */
+    .message-user {
+        background: #0f172a;
+        align-self: flex-end;
+        border: 1px solid #0f172a;
+        color: white;
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    .message-ai {
+        background: white;
+        align-self: flex-start;
+        border: 1px solid #e2e8f0;
+        color: #0f172a;
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 flex flex-col p-4 md:p-8 font-['Outfit'] relative overflow-hidden">
+
+    <!-- Background Ambience: REMOVED for technical look -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0 bg-slate-50">
+    </div>
+
+    <!-- Header -->
+    <div class="relative z-10 flex justify-between items-center mb-6">
+        <div class="flex items-center space-x-4">
+            <a href="/"
+                class="flex items-center gap-2 p-2 px-4 bg-white hover:bg-slate-900 text-slate-500 hover:text-white transition-colors border-2 border-slate-200 hover:border-slate-900 shadow-none font-mono uppercase text-xs font-bold tracking-wider">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                <span class="hidden sm:inline">Back to Portal</span>
+            </a>
+            <h1 class="text-3xl font-bold text-slate-900 tracking-tight font-mono uppercase">
+                <span class="text-slate-900">Calorie Assistant</span>
+            </h1>
+        </div>
+        <div class="text-slate-500 text-sm font-light">
+            Powered by Gemini
+        </div>
+    </div>
+
+    <!-- Main Interface -->
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0">
+
+        <!-- Left: Chat Interface -->
+        <div class="glass-panel flex flex-col overflow-hidden h-[calc(100vh-8rem)]">
+            <!-- Chat Header -->
+            <div class="p-4 border-b-2 border-slate-200 bg-white flex items-center justify-center">
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 bg-green-500"></div>
+                    <span class="text-slate-600 text-xs font-mono uppercase tracking-widest font-bold">System
+                        Online</span>
+                </div>
+            </div>
+
+            <!-- Messages Area -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-6 flex flex-col bg-slate-50">
+                <!-- Initial Greeting -->
+                <div class="message-ai p-4 text-slate-800 max-w-[85%] shadow-none border-2 border-slate-200">
+                    <p>Hello! I'm your nutrition assistant. Tell me what you've eaten recently, and I'll track the
+                        calories for you.</p>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 border-t-2 border-slate-200 bg-white">
+                <form id="chat-form" class="relative flex items-center gap-3">
+                    <input type="text" id="user-input"
+                        class="w-full bg-white border-2 border-slate-200 text-slate-800 text-sm focus:ring-0 focus:border-slate-900 block p-4 pr-12 placeholder-slate-400 transition-all font-mono shadow-none rounded-none"
+                        placeholder="Type something like 'I had an apple and a coffee'..." required autocomplete="off">
+
+                    <button type="submit"
+                        class="absolute right-2 p-2 text-slate-400 hover:text-slate-900 transition-colors hover:bg-slate-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right: Tracker List -->
+        <div class="glass-panel flex flex-col overflow-hidden h-fit max-h-[calc(100vh-8rem)] lg:h-[calc(100vh-8rem)]">
+            <!-- List Header -->
+            <div class="p-4 border-b-2 border-slate-200 bg-white flex justify-between items-center">
+                <h2 class="text-xl font-bold font-mono uppercase text-slate-800 tracking-widest">Daily Log</h2>
+                <div
+                    class="px-3 py-1 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider font-mono">
+                    Today
+                </div>
+            </div>
+
+            <!-- List Content -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <div id="tracker-list" class="space-y-3">
+                    <!-- Empty State -->
+                    <div id="empty-state" class="text-center py-10 opacity-50">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-slate-600 mb-3"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        <p class="text-slate-400 text-sm">No items tracked yet.</p>
+                    </div>
+
+                    <!-- Items will be injected here -->
+                </div>
+            </div>
+
+            <!-- Footer / Total -->
+            <div class="p-6 border-t-2 border-slate-200 bg-white">
+                <div class="flex justify-between items-end">
+                    <span class="text-slate-500 text-sm font-mono uppercase">Total Calories</span>
+                    <span id="total-calories"
+                        class="text-3xl font-bold text-slate-900 tracking-tighter font-mono">0</span>
+                </div>
+                <div class="w-full bg-slate-100 border border-slate-200 h-2 mt-4 overflow-hidden rounded-none">
+                    <div class="bg-slate-900 h-full rounded-none transition-all duration-300" style="width: 0%">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatMessages = document.getElementById('chat-messages');
+        const trackerList = document.getElementById('tracker-list');
+        const emptyState = document.getElementById('empty-state');
+        const totalCaloriesEl = document.getElementById('total-calories');
+        const progressBar = document.querySelector('.bg-gradient-to-r');
+
+        let totalCalories = 0;
+        const DAILY_GOAL = 2000; // Example goal
+
+        // Load existing logs
+        loadDailyLog();
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Add User Message
+            appendMessage('user', message);
+            userInput.value = '';
+
+            // Call AI API
+            analyzeFood(message);
+        });
+
+        function updateProgress() {
+            const percentage = Math.min((totalCalories / DAILY_GOAL) * 100, 100);
+            progressBar.style.width = `${percentage}%`;
+        }
+
+        async function loadDailyLog() {
+            try {
+                const response = await fetch('http://localhost:8000/log-food');
+                if (!response.ok) return;
+
+                const data = await response.json();
+                if (data.items && data.items.length > 0) {
+                    // Sort items by time (assuming they are appended in order, but nice to be sure if we had timestamps)
+                    // For now, just reverse to show newest first like the UI logic does
+                    // Actually, let's just add them.
+                    data.items.forEach(item => {
+                        addItemToTracker(item, false); // false = don't persist again
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to load history:", error);
+            }
+        }
+
+        async function persistItem(item) {
+            try {
+                await fetch('http://localhost:8000/log-food', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(item)
+                });
+            } catch (error) {
+                console.error("Failed to persist item:", error);
+            }
+        }
+
+        function appendMessage(sender, text, id = null) {
+            const div = document.createElement('div');
+            if (id) div.id = id;
+            div.className = sender === 'user' ?
+                'message-user p-4 text-white max-w-[85%] shadow-none mb-4 animate-fade-in-up' :
+                'message-ai p-4 text-slate-800 max-w-[85%] shadow-none mb-4 animate-fade-in-up border-2 border-slate-200 bg-white';
+
+            // Allow basic HTML for formatting if needed, but textContent is safer. 
+            // Since we control inputs, textContent is fine.
+            div.textContent = text;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function analyzeFood(userMessage) {
+            // Show typing indicator via temporary message
+            const tempId = 'thinking-' + Date.now();
+            appendMessage('ai', 'Thinking...', tempId);
+
+            try {
+                const response = await fetch('http://localhost:8000/analyze-food', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: userMessage })
+                });
+
+                // Remove thinking message
+                const tempEl = document.getElementById(tempId);
+                if (tempEl) tempEl.remove();
+
+                if (!response.ok) {
+                    throw new Error('API request failed');
+                }
+
+                const data = await response.json();
+
+                // Add AI response message
+                appendMessage('ai', data.summary);
+
+                // Add items to tracker
+                if (data.items && data.items.length > 0) {
+                    for (const item of data.items) {
+                        // Add to UI
+                        addItemToTracker({
+                            name: item.name,
+                            calories: item.calories,
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        }, true); // true = persist this new item
+                    }
+                }
+
+            } catch (error) {
+                console.error("Error:", error);
+                const tempEl = document.getElementById(tempId);
+                if (tempEl) tempEl.remove();
+                appendMessage('ai', "Sorry, I'm having trouble connecting to the brain. Please try again.");
+            }
+        }
+
+        function addItemToTracker(item, shouldPersist = false) {
+            if (emptyState) emptyState.style.display = 'none';
+
+            totalCalories += item.calories;
+            totalCaloriesEl.textContent = totalCalories;
+            updateProgress();
+
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'glass-panel p-4 flex justify-between items-center group hover:bg-slate-50 transition-colors border-l-4 border-slate-900 animate-fade-in-up';
+
+            // Ensure time exists if loading from history (backend might have it, or we default)
+            const displayTime = item.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            itemDiv.innerHTML = `
+                <div>
+                    <h4 class="font-medium text-slate-800">${item.name}</h4>
+                    <p class="text-xs text-slate-500">${displayTime}</p>
+                </div>
+                <div class="text-right">
+                    <span class="block text-lg font-bold text-slate-800">${item.calories}</span>
+                    <span class="text-xs text-slate-500 uppercase tracking-wide">kcal</span>
+                </div>
+            `;
+
+            // Insert at top
+            trackerList.insertBefore(itemDiv, trackerList.firstChild);
+
+            if (shouldPersist) {
+                persistItem(item);
+            }
+        }
+    });
+</script>
+
+<style>
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        animation: fadeInUp 0.3s ease-out forwards;
+    }
+</style>
+{% endblock %}

@@ -50,7 +50,7 @@ def start_services():
         # Start FastAPI backend (Uvicorn)
         print("\033[94m[BOOT] Starting FastAPI backend on port 8000...\033[0m")
         fastapi_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"],
             cwd=os.path.dirname(os.path.abspath(__file__))
         )
         processes.append(fastapi_proc)

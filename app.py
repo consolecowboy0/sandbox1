@@ -1,7 +1,9 @@
 import os
-from flask import Flask, render_template, redirect, url_for, request, flash
+import subprocess
+from flask import Flask, render_template, redirect, url_for, request, flash, jsonify, session
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from flask_bcrypt import Bcrypt
+from app.config import config
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -26,38 +28,66 @@ def load_user(user_id):
         return User('admin')
     return None
 
+@app.route('/gemini')
+def gemini():
+    return render_template('gemini.html')
+
+@app.route('/calorie-tracker')
+def calorie_tracker():
+    return render_template('calorie_tracker.html')
+
 @app.route('/')
+@login_required
 def index():
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
-    return redirect(url_for('login'))
+    return render_template('portal.html')
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('index'))
 
     if request.method == 'POST':
         password = request.form.get('password')
         if password and ADMIN_HASH and bcrypt.check_password_hash(ADMIN_HASH, password):
             user = User('admin')
             login_user(user)
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('index'))
         else:
             flash('Invalid password', 'error')
 
     return render_template('login.html')
 
-@app.route('/dashboard')
+@app.route('/secure-storage')
 @login_required
 def dashboard():
-    return render_template('dashboard.html')
+    return render_template('dashboard.html', bucket_name=config.BUCKET_NAME)
+
+@app.route('/api/run-autorate', methods=['POST'])
+@login_required
+def run_autorate():
+    import sys
+    script_path = os.path.join(os.path.dirname(__file__), 'autofix_rotation.py')
+    if not os.path.exists(script_path):
+            return jsonify({'success': False, 'error': 'Script not found'}), 404
+    try:
+        result = subprocess.run(
+            [sys.executable, script_path], 
+            capture_output=True, 
+            text=True,
+            check=False
+        )
+        if result.returncode == 0:
+            return jsonify({'success': True, 'output': result.stdout})
+        else:
+            return jsonify({'success': False, 'error': result.stderr or result.stdout})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
 
 @app.route('/logout')
 @login_required
 def logout():
     logout_user()
-    return redirect(url_for('login'))
+    return redirect(url_for('index'))
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
