@@ -6,3 +6,7 @@ python-dotenv
 pytest
 requests
 httpx
+Flask
+Flask-Login
+Flask-Bcrypt
+python-dotenv
