@@ -1,12 +1,25 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Depends, status, Security
+from fastapi.security import APIKeyHeader
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
+from app.config import config
 import logging
+import secrets
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="GCS Dropbox API")
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+async def get_api_key(api_key: str | None = Security(api_key_header)):
+    if api_key and secrets.compare_digest(api_key, config.API_KEY):
+        return api_key
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Could not validate credentials",
+    )
+
+app = FastAPI(title="GCS Dropbox API", dependencies=[Depends(get_api_key)])
 
 @app.post("/upload")
 def upload_file(file: UploadFile = File(...)):
