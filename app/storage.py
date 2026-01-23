@@ -100,3 +100,58 @@ def delete_file_from_gcs(filename):
     blob.delete()
     logging.info(f"File {filename} deleted from {config.BUCKET_NAME}.")
     return True
+
+def rotate_image_in_gcs(filename, angle):
+    """
+    Rotates an image in GCS by the specified angle.
+
+    Args:
+        filename: The name of the file to rotate.
+        angle: The angle to rotate (positive for CCW/left, negative for CW/right... wait, PIL rotate is CCW).
+               Let's clarify: user wants "Right" (CW) and "Left" (CCW).
+               PIL's rotate() method rotates counter-clockwise.
+               So -90 is 90 degrees Clockwise (Right).
+               90 is 90 degrees Counter-Clockwise (Left).
+
+    Returns:
+        True if successful, False if failed.
+    """
+    from PIL import Image
+    import io
+
+    bucket = get_bucket()
+    blob = bucket.blob(filename)
+
+    if not blob.exists():
+        logging.error(f"Image {filename} not found.")
+        return False
+
+    try:
+        # Download as bytes
+        image_bytes = blob.download_as_bytes()
+        
+        # Open with Pillow
+        image = Image.open(io.BytesIO(image_bytes))
+        
+        # Rotate
+        # expand=True changes size if needed (e.g. rectangular img)
+        rotated_image = image.rotate(angle, expand=True)
+
+        # Save back to bytes
+        output_buffer = io.BytesIO()
+        # Preserve format, default to JPEG if unknown
+        fmt = image.format if image.format else 'JPEG'
+        rotated_image.save(output_buffer, format=fmt)
+        output_buffer.seek(0)
+
+        # Upload back to GCS
+        # We can reuse the content type from the original blob, or let custom metadata handle it
+        # Ideally preserve content type
+        blob.upload_from_file(output_buffer, content_type=blob.content_type)
+        
+        logging.info(f"Rotated image {filename} by {angle} degrees.")
+        return True
+
+    except Exception as e:
+        logging.error(f"Error rotating image {filename}: {e}")
+        return False

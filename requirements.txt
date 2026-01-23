@@ -11,3 +11,4 @@ Flask-Login
 Flask-Bcrypt
 google-generativeai
 pydantic
+Pillow

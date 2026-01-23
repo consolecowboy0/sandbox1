@@ -207,7 +207,7 @@
 
         async function loadDailyLog() {
             try {
-                const response = await fetch('http://localhost:8000/log-food');
+                const response = await fetch('/log-food');
                 if (!response.ok) return;
 
                 const data = await response.json();
@@ -226,7 +226,7 @@
 
         async function persistItem(item) {
             try {
-                await fetch('http://localhost:8000/log-food', {
+                await fetch('/log-food', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(item)
@@ -260,7 +260,7 @@
             appendMessage('ai', 'Thinking...', tempId);
 
             try {
-                const response = await fetch('http://localhost:8000/analyze-food', {
+                const response = await fetch('/analyze-food', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
