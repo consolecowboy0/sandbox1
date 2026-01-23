@@ -1,4 +1,4 @@
-from google.cloud import storage
+from google.cloud import storage, exceptions
 from app.config import config
 import logging
 
@@ -94,9 +94,9 @@ def delete_file_from_gcs(filename):
     bucket = get_bucket()
     blob = bucket.blob(filename)
 
-    if not blob.exists():
+    try:
+        blob.delete()
+        logging.info(f"File {filename} deleted from {config.BUCKET_NAME}.")
+        return True
+    except exceptions.NotFound:
         return False
-
-    blob.delete()
-    logging.info(f"File {filename} deleted from {config.BUCKET_NAME}.")
-    return True

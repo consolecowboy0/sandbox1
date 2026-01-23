@@ -16,6 +16,10 @@ mock_bucket.blob.return_value = mock_blob
 
 # Apply mocks to sys.modules
 mock_google_cloud = MagicMock()
+class MockNotFound(Exception):
+    pass
+mock_google_cloud.exceptions.NotFound = MockNotFound
+
 sys.modules["google.cloud"] = mock_google_cloud
 sys.modules["google.cloud"].storage = mock_storage
 sys.modules["google.cloud.storage"] = mock_storage
@@ -106,10 +110,16 @@ def test_delete_file():
 
 def test_delete_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    # The optimized code tries to delete immediately.
+    # If the file is missing, it raises NotFound.
+    mock_blob.delete.side_effect = MockNotFound("File not found")
 
     # Action
     response = client.delete("/files/missing.txt")
 
     # Assert
     assert response.status_code == 404
+    # Also verify delete was called (attempted)
+    mock_blob.delete.assert_called()
+    # Cleanup side_effect for other tests
+    mock_blob.delete.side_effect = None
