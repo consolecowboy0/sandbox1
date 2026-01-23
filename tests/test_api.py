@@ -14,11 +14,19 @@ mock_storage.Client.return_value = mock_client
 mock_client.bucket.return_value = mock_bucket
 mock_bucket.blob.return_value = mock_blob
 
+# Mock exceptions
+class MockNotFound(Exception):
+    pass
+
+mock_exceptions = MagicMock()
+mock_exceptions.NotFound = MockNotFound
+
 # Apply mocks to sys.modules
 mock_google_cloud = MagicMock()
 sys.modules["google.cloud"] = mock_google_cloud
 sys.modules["google.cloud"].storage = mock_storage
 sys.modules["google.cloud.storage"] = mock_storage
+sys.modules["google.cloud.exceptions"] = mock_exceptions
 
 from fastapi.testclient import TestClient
 from app.main import app
@@ -69,9 +77,13 @@ def test_list_files():
 
 def test_download_file():
     # Setup
-    mock_blob.exists.return_value = True
-    mock_blob.download_as_bytes.return_value = b"test content"
+    mock_blob.reload.return_value = None
     mock_blob.content_type = "text/plain"
+
+    mock_file = MagicMock()
+    # StreamingResponse reads in chunks.
+    mock_file.read.side_effect = [b"test content", b""]
+    mock_blob.open.return_value = mock_file
 
     # Action
     response = client.get("/files/test_file.txt")
@@ -80,11 +92,12 @@ def test_download_file():
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+    mock_blob.reload.assert_called()
+    mock_blob.open.assert_called_with("rb")
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    mock_blob.reload.side_effect = MockNotFound()
 
     # Action
     response = client.get("/files/missing.txt")
