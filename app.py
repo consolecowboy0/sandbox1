@@ -100,7 +100,8 @@ import io
 import json
 import logging
 from datetime import datetime
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
 
 # Configure logging
@@ -109,8 +110,9 @@ logger = logging.getLogger(__name__)
 
 # Configure Gemini
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+client = None
 if GOOGLE_API_KEY:
-    genai.configure(api_key=GOOGLE_API_KEY)
+    client = genai.Client(api_key=GOOGLE_API_KEY)
 else:
     logger.warning("GOOGLE_API_KEY not found in environment variables. AI features will fail.")
 
@@ -272,7 +274,7 @@ def analyze_food():
     Analyze food text using Gemini and return structured calorie data.
     Expects JSON: { "text": "I ate a apple" }
     """
-    if not GOOGLE_API_KEY:
+    if not client:
         return jsonify({"error": "GOOGLE_API_KEY is not configured on the server."}), 500
 
     try:
@@ -281,12 +283,6 @@ def analyze_food():
             return jsonify({"error": "Missing text field"}), 400
             
         user_text = data['text']
-
-        # Use a more robust model configuration
-        model = genai.GenerativeModel(
-            model_name='gemini-2.0-flash',
-            generation_config={"response_mime_type": "application/json"}
-        )
         
         prompt = f"""
         You are a nutrition assistant. Analyze the following text and extract the food items.
@@ -309,7 +305,13 @@ def analyze_food():
         }}
         """
 
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json"
+            )
+        )
         
         try:
             result = json.loads(response.text)
