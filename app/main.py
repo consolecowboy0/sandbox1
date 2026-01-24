@@ -1,4 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi.responses import StreamingResponse
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
 import logging
 
@@ -33,7 +34,7 @@ def download_file(filename: str):
         if content is None:
             raise HTTPException(status_code=404, detail="File not found")
 
-        return Response(content=content, media_type=content_type)
+        return StreamingResponse(content, media_type=content_type)
     except HTTPException:
         raise
     except Exception as e:
