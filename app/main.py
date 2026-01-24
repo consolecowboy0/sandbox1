@@ -4,7 +4,8 @@ from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_i
 import logging
 import os
 import json
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -30,8 +31,9 @@ app.add_middleware(
 
 # Configure Gemini
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+client = None
 if GOOGLE_API_KEY:
-    genai.configure(api_key=GOOGLE_API_KEY)
+    client = genai.Client(api_key=GOOGLE_API_KEY)
 else:
     logger.warning("GOOGLE_API_KEY not found in environment variables. AI features will fail.")
 
@@ -197,16 +199,10 @@ def analyze_food(request: FoodAnalysisRequest):
     """
     Analyze food text using Gemini and return structured calorie data.
     """
-    if not GOOGLE_API_KEY:
+    if not client:
         raise HTTPException(status_code=500, detail="GOOGLE_API_KEY is not configured on the server.")
 
     try:
-        # Use a more robust model configuration
-        model = genai.GenerativeModel(
-            model_name='gemini-2.0-flash',
-            generation_config={"response_mime_type": "application/json"}
-        )
-        
         prompt = f"""
         You are a nutrition assistant. Analyze the following text and extract the food items.
         
@@ -228,7 +224,13 @@ def analyze_food(request: FoodAnalysisRequest):
         }}
         """
 
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json"
+            )
+        )
         
         # With response_mime_type="application/json", we don't need markdown stripping usually,
         # but it's safe to keep simple cleaning just in case or just load directly.
