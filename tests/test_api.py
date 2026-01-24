@@ -2,12 +2,20 @@ import sys
 import os
 from unittest.mock import MagicMock
 
+# Define Mock Exception
+class MockNotFound(Exception):
+    pass
+
 # --- Mocking GCS before app import ---
 os.environ["BUCKET_NAME"] = "test-bucket"
 mock_storage = MagicMock()
 mock_client = MagicMock()
 mock_bucket = MagicMock()
 mock_blob = MagicMock()
+
+# Mock google.cloud.exceptions
+mock_exceptions = MagicMock()
+mock_exceptions.NotFound = MockNotFound
 
 # Setup the chain: storage.Client() -> client.bucket() -> bucket.blob()
 mock_storage.Client.return_value = mock_client
@@ -19,6 +27,7 @@ mock_google_cloud = MagicMock()
 sys.modules["google.cloud"] = mock_google_cloud
 sys.modules["google.cloud"].storage = mock_storage
 sys.modules["google.cloud.storage"] = mock_storage
+sys.modules["google.cloud.exceptions"] = mock_exceptions
 
 from fastapi.testclient import TestClient
 from app.main import app
@@ -30,6 +39,8 @@ def setup_function():
     mock_client.reset_mock()
     mock_bucket.reset_mock()
     mock_blob.reset_mock()
+    mock_blob.reload.side_effect = None
+    mock_blob.delete.side_effect = None
 
 def test_upload_file():
     # Setup
@@ -69,22 +80,30 @@ def test_list_files():
 
 def test_download_file():
     # Setup
-    mock_blob.exists.return_value = True
-    mock_blob.download_as_bytes.return_value = b"test content"
     mock_blob.content_type = "text/plain"
+
+    # Mock open() context manager
+    mock_file = MagicMock()
+    # Simulate reading chunks
+    mock_file.read.side_effect = [b"chunk1", b"chunk2", b""]
+
+    # Mock context manager behavior: with blob.open() as f:
+    mock_blob.open.return_value.__enter__.return_value = mock_file
+    mock_blob.open.return_value.__exit__.return_value = None
 
     # Action
     response = client.get("/files/test_file.txt")
 
     # Assert
     assert response.status_code == 200
-    assert response.content == b"test content"
+    assert response.content == b"chunk1chunk2"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+    mock_blob.reload.assert_called()
+    mock_blob.open.assert_called_with("rb")
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    mock_blob.reload.side_effect = MockNotFound()
 
     # Action
     response = client.get("/files/missing.txt")
@@ -94,7 +113,7 @@ def test_download_file_not_found():
 
 def test_delete_file():
     # Setup
-    mock_blob.exists.return_value = True
+    # No side effect implies success
 
     # Action
     response = client.delete("/files/test_file.txt")
@@ -106,7 +125,7 @@ def test_delete_file():
 
 def test_delete_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    mock_blob.delete.side_effect = MockNotFound()
 
     # Action
     response = client.delete("/files/missing.txt")
