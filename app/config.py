@@ -8,4 +8,8 @@ class Config:
     if not BUCKET_NAME:
         raise ValueError("BUCKET_NAME environment variable is not set")
 
+    API_KEY = os.getenv("API_KEY")
+    if not API_KEY:
+        raise ValueError("API_KEY environment variable is not set")
+
 config = Config()

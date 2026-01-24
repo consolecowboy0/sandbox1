@@ -1,6 +1,9 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Security, status, Depends
+from fastapi.security.api_key import APIKeyHeader
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
+from app.config import config
 import logging
+import secrets
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -8,7 +11,17 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="GCS Dropbox API")
 
-@app.post("/upload")
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+async def get_api_key(api_key_header: str = Security(api_key_header)):
+    if api_key_header and secrets.compare_digest(api_key_header, config.API_KEY):
+        return api_key_header
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Could not validate credentials",
+    )
+
+@app.post("/upload", dependencies=[Depends(get_api_key)])
 def upload_file(file: UploadFile = File(...)):
     """
     Upload a file to the GCS bucket.
@@ -22,7 +35,7 @@ def upload_file(file: UploadFile = File(...)):
         logger.error(f"Error uploading file: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/files/{filename:path}")
+@app.get("/files/{filename:path}", dependencies=[Depends(get_api_key)])
 def download_file(filename: str):
     """
     Download a file from the GCS bucket.
@@ -40,7 +53,7 @@ def download_file(filename: str):
         logger.error(f"Error downloading file: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/files")
+@app.get("/files", dependencies=[Depends(get_api_key)])
 def list_files():
     """
     List all files in the GCS bucket.
@@ -53,7 +66,7 @@ def list_files():
         logger.error(f"Error listing files: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.delete("/files/{filename:path}")
+@app.delete("/files/{filename:path}", dependencies=[Depends(get_api_key)])
 def delete_file(filename: str):
     """
     Delete a file from the GCS bucket.
