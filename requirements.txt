@@ -9,6 +9,6 @@ httpx
 Flask
 Flask-Login
 Flask-Bcrypt
-google-generativeai
+google-genai
 pydantic
 Pillow
