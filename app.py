@@ -284,7 +284,7 @@ def analyze_food():
 
         # Use a more robust model configuration
         model = genai.GenerativeModel(
-            model_name='gemini-2.0-flash',
+            model_name='gemini-2.5-pro',
             generation_config={"response_mime_type": "application/json"}
         )
         
@@ -313,6 +313,9 @@ def analyze_food():
         
         try:
             result = json.loads(response.text)
+            # Handle case where AI returns a list of one object
+            if isinstance(result, list) and len(result) > 0:
+                result = result[0]
             return jsonify(result)
         except json.JSONDecodeError:
             logger.error(f"Failed to parse JSON from Gemini: {response.text}")

@@ -282,7 +282,9 @@
             if (parts.length > 1) {
                 // It's in a subfolder relative to current view
                 // The first part is the folder name
-                foldersInCurrentView.add(parts[0]);
+                if (parts[0] !== 'pdf') {
+                    foldersInCurrentView.add(parts[0]);
+                }
             } else if (parts.length === 1) {
                 // It's a file in the current folder
                 if (/\.(jpg|jpeg|png|gif|webp|svg|pdf)$/i.test(file.name)) {
