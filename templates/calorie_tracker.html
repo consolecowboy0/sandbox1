@@ -162,7 +162,7 @@
                         class="text-3xl font-bold text-slate-900 tracking-tighter font-mono">0</span>
                 </div>
                 <div class="w-full bg-slate-100 border border-slate-200 h-2 mt-4 overflow-hidden rounded-none">
-                    <div class="bg-slate-900 h-full rounded-none transition-all duration-300" style="width: 0%">
+                    <div id="daily-progress" class="bg-slate-900 h-full rounded-none transition-all duration-300" style="width: 0%">
                     </div>
                 </div>
             </div>
@@ -179,7 +179,7 @@
         const trackerList = document.getElementById('tracker-list');
         const emptyState = document.getElementById('empty-state');
         const totalCaloriesEl = document.getElementById('total-calories');
-        const progressBar = document.querySelector('.bg-gradient-to-r');
+        const progressBar = document.getElementById('daily-progress');
 
         let totalCalories = 0;
         const DAILY_GOAL = 2000; // Example goal
