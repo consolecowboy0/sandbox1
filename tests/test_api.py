@@ -13,6 +13,8 @@ mock_blob = MagicMock()
 mock_storage.Client.return_value = mock_client
 mock_client.bucket.return_value = mock_bucket
 mock_bucket.blob.return_value = mock_blob
+# Also mock get_blob for the new optimization
+mock_bucket.get_blob.return_value = mock_blob
 
 # Apply mocks to sys.modules
 mock_google_cloud = MagicMock()
@@ -30,6 +32,8 @@ def setup_function():
     mock_client.reset_mock()
     mock_bucket.reset_mock()
     mock_blob.reset_mock()
+    # Reset specific return values that might be changed in tests
+    mock_bucket.get_blob.return_value = mock_blob
 
 def test_upload_file():
     # Setup
@@ -69,9 +73,17 @@ def test_list_files():
 
 def test_download_file():
     # Setup
-    mock_blob.exists.return_value = True
-    mock_blob.download_as_bytes.return_value = b"test content"
+    # Mock get_blob to return the blob (file exists)
+    mock_bucket.get_blob.return_value = mock_blob
     mock_blob.content_type = "text/plain"
+
+    # Mock streaming content
+    mock_file = MagicMock()
+    # First call to read returns content, second returns empty bytes (EOF)
+    mock_file.read.side_effect = [b"test content", b""]
+
+    # Mock context manager for blob.open("rb")
+    mock_blob.open.return_value.__enter__.return_value = mock_file
 
     # Action
     response = client.get("/files/test_file.txt")
@@ -80,17 +92,22 @@ def test_download_file():
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+
+    # Verify optimization: get_blob called instead of blob() + exists() + reload()
+    mock_bucket.get_blob.assert_called_with("test_file.txt")
+    mock_blob.open.assert_called_with("rb")
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    # Mock get_blob to return None (file does not exist)
+    mock_bucket.get_blob.return_value = None
 
     # Action
     response = client.get("/files/missing.txt")
 
     # Assert
     assert response.status_code == 404
+    mock_bucket.get_blob.assert_called_with("missing.txt")
 
 def test_delete_file():
     # Setup
