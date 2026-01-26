@@ -20,7 +20,7 @@ A simple, secure, password-protected dashboard with a "Personal Dropbox" placeho
 
 3.  **Run the Application:**
     ```bash
-    python app.py
+    python dashboard.py
     ```
     The application will start at `http://127.0.0.1:5000`.
 
