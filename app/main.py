@@ -1,4 +1,5 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import StreamingResponse
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
 import logging
 
@@ -29,11 +30,11 @@ def download_file(filename: str):
     """
     try:
         logger.info(f"Downloading file: {filename}")
-        content, content_type = download_file_from_gcs(filename)
-        if content is None:
+        content_generator, content_type = download_file_from_gcs(filename)
+        if content_generator is None:
             raise HTTPException(status_code=404, detail="File not found")
 
-        return Response(content=content, media_type=content_type)
+        return StreamingResponse(content_generator, media_type=content_type)
     except HTTPException:
         raise
     except Exception as e:
