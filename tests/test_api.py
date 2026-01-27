@@ -2,8 +2,9 @@ import sys
 import os
 from unittest.mock import MagicMock
 
-# --- Mocking GCS before app import ---
+# --- Mocking GCS and Env before app import ---
 os.environ["BUCKET_NAME"] = "test-bucket"
+os.environ["API_KEY"] = "test-secret-key"
 mock_storage = MagicMock()
 mock_client = MagicMock()
 mock_bucket = MagicMock()
@@ -23,13 +24,26 @@ sys.modules["google.cloud.storage"] = mock_storage
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
+# Initialize client with auth headers so existing tests pass
+client = TestClient(app, headers={"X-API-Key": "test-secret-key"})
 
 def setup_function():
     """Reset mocks before each test."""
     mock_client.reset_mock()
     mock_bucket.reset_mock()
     mock_blob.reset_mock()
+
+def test_auth_failure_missing_key():
+    client_no_auth = TestClient(app)
+    response = client_no_auth.get("/files")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Missing API Key"}
+
+def test_auth_failure_invalid_key():
+    client_bad_auth = TestClient(app, headers={"X-API-Key": "wrong-key"})
+    response = client_bad_auth.get("/files")
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Invalid API Key"}
 
 def test_upload_file():
     # Setup
