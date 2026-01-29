@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 # --- Mocking GCS before app import ---
 os.environ["BUCKET_NAME"] = "test-bucket"
+os.environ["API_KEY"] = "test-api-key"
 mock_storage = MagicMock()
 mock_client = MagicMock()
 mock_bucket = MagicMock()
@@ -24,6 +25,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+headers = {"X-API-Key": "test-api-key"}
 
 def setup_function():
     """Reset mocks before each test."""
@@ -37,7 +39,7 @@ def test_upload_file():
 
     # Action
     files = {'file': ('test_file.txt', b'test content', 'text/plain')}
-    response = client.post("/upload", files=files)
+    response = client.post("/upload", files=files, headers=headers)
 
     # Assert
     assert response.status_code == 200
@@ -59,7 +61,7 @@ def test_list_files():
     mock_bucket.list_blobs.return_value = [mock_blob_item]
 
     # Action
-    response = client.get("/files")
+    response = client.get("/files", headers=headers)
 
     # Assert
     assert response.status_code == 200
@@ -74,7 +76,7 @@ def test_download_file():
     mock_blob.content_type = "text/plain"
 
     # Action
-    response = client.get("/files/test_file.txt")
+    response = client.get("/files/test_file.txt", headers=headers)
 
     # Assert
     assert response.status_code == 200
@@ -87,7 +89,7 @@ def test_download_file_not_found():
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.get("/files/missing.txt")
+    response = client.get("/files/missing.txt", headers=headers)
 
     # Assert
     assert response.status_code == 404
@@ -97,7 +99,7 @@ def test_delete_file():
     mock_blob.exists.return_value = True
 
     # Action
-    response = client.delete("/files/test_file.txt")
+    response = client.delete("/files/test_file.txt", headers=headers)
 
     # Assert
     assert response.status_code == 200
@@ -109,7 +111,17 @@ def test_delete_file_not_found():
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.delete("/files/missing.txt")
+    response = client.delete("/files/missing.txt", headers=headers)
 
     # Assert
     assert response.status_code == 404
+
+def test_missing_api_key():
+    response = client.get("/files")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Missing API Key"}
+
+def test_invalid_api_key():
+    response = client.get("/files", headers={"X-API-Key": "wrong-key"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Invalid API Key"}

@@ -1,12 +1,24 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Response
+from fastapi import FastAPI, UploadFile, File, HTTPException, Response, Security, Depends
+from fastapi.security.api_key import APIKeyHeader
 from app.storage import upload_file_to_gcs, download_file_from_gcs, list_files_in_gcs, delete_file_from_gcs
+from app.config import config
 import logging
+import secrets
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="GCS Dropbox API")
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+async def get_api_key(api_key_header: str = Security(api_key_header)):
+    if not api_key_header:
+        raise HTTPException(status_code=401, detail="Missing API Key")
+    if not secrets.compare_digest(api_key_header, config.API_KEY):
+        raise HTTPException(status_code=403, detail="Invalid API Key")
+    return api_key_header
+
+app = FastAPI(title="GCS Dropbox API", dependencies=[Depends(get_api_key)])
 
 @app.post("/upload")
 def upload_file(file: UploadFile = File(...)):
