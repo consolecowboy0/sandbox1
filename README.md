@@ -16,11 +16,12 @@ A simple, secure, password-protected dashboard with a "Personal Dropbox" placeho
         python generate_hash.py
         ```
     *   Update the `ADMIN_PASSWORD_HASH` in `.env` with the output from the script.
+    *   Set `API_KEY` in `.env` for the backend API security.
     *   (Optional) Update `SECRET_KEY` in `.env` for production security.
 
 3.  **Run the Application:**
     ```bash
-    python app.py
+    python dashboard.py
     ```
     The application will start at `http://127.0.0.1:5000`.
 
