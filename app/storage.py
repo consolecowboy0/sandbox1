@@ -46,12 +46,13 @@ def download_file_from_gcs(filename):
         Returns (None, None) if file not found.
     """
     bucket = get_bucket()
-    blob = bucket.blob(filename)
+    # Optimization: Use get_blob to fetch metadata and check existence in one call
+    # This saves an extra network request compared to blob() + exists()
+    blob = bucket.get_blob(filename)
 
-    if not blob.exists():
+    if blob is None:
         return None, None
 
-    blob.reload() # Fetch metadata
     return blob.download_as_bytes(), blob.content_type
 
 def list_files_in_gcs():
