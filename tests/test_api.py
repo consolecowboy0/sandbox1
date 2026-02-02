@@ -69,7 +69,8 @@ def test_list_files():
 
 def test_download_file():
     # Setup
-    mock_blob.exists.return_value = True
+    # With get_blob, it returns the blob object directly if found
+    mock_bucket.get_blob.return_value = mock_blob
     mock_blob.download_as_bytes.return_value = b"test content"
     mock_blob.content_type = "text/plain"
 
@@ -80,11 +81,12 @@ def test_download_file():
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+    mock_bucket.get_blob.assert_called_with("test_file.txt")
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    # get_blob returns None if file not found
+    mock_bucket.get_blob.return_value = None
 
     # Action
     response = client.get("/files/missing.txt")
