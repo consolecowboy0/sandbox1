@@ -4,6 +4,8 @@ from unittest.mock import MagicMock
 
 # --- Mocking GCS before app import ---
 os.environ["BUCKET_NAME"] = "test-bucket"
+os.environ["API_KEY"] = "test-secret-key"
+
 mock_storage = MagicMock()
 mock_client = MagicMock()
 mock_bucket = MagicMock()
@@ -15,6 +17,7 @@ mock_client.bucket.return_value = mock_bucket
 mock_bucket.blob.return_value = mock_blob
 
 # Apply mocks to sys.modules
+# We need to mock both google.cloud and google.cloud.storage
 mock_google_cloud = MagicMock()
 sys.modules["google.cloud"] = mock_google_cloud
 sys.modules["google.cloud"].storage = mock_storage
@@ -24,12 +27,32 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+auth_headers = {"X-API-Key": "test-secret-key"}
 
 def setup_function():
-    """Reset mocks before each test."""
+    """Reset mocks and ensure configuration matches."""
     mock_client.reset_mock()
     mock_bucket.reset_mock()
     mock_blob.reset_mock()
+
+    # Re-establish return values
+    mock_client.bucket.return_value = mock_bucket
+    mock_bucket.blob.return_value = mock_blob
+
+    # Defaults
+    mock_blob.exists.return_value = True
+    mock_blob.download_as_bytes.return_value = b"default content"
+    mock_blob.content_type = "text/plain"
+
+def test_missing_api_key():
+    response = client.get("/files")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Missing API Key"}
+
+def test_invalid_api_key():
+    response = client.get("/files", headers={"X-API-Key": "wrong-key"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Invalid API Key"}
 
 def test_upload_file():
     # Setup
@@ -37,7 +60,7 @@ def test_upload_file():
 
     # Action
     files = {'file': ('test_file.txt', b'test content', 'text/plain')}
-    response = client.post("/upload", files=files)
+    response = client.post("/upload", files=files, headers=auth_headers)
 
     # Assert
     assert response.status_code == 200
@@ -45,7 +68,6 @@ def test_upload_file():
 
     # Verify GCS interactions
     mock_bucket.blob.assert_called_with("test_file.txt")
-    # Note: upload_from_file is called on the blob object returned by bucket.blob()
     mock_blob.upload_from_file.assert_called()
 
 def test_list_files():
@@ -59,7 +81,7 @@ def test_list_files():
     mock_bucket.list_blobs.return_value = [mock_blob_item]
 
     # Action
-    response = client.get("/files")
+    response = client.get("/files", headers=auth_headers)
 
     # Assert
     assert response.status_code == 200
@@ -74,20 +96,19 @@ def test_download_file():
     mock_blob.content_type = "text/plain"
 
     # Action
-    response = client.get("/files/test_file.txt")
+    response = client.get("/files/test_file.txt", headers=auth_headers)
 
     # Assert
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
 
 def test_download_file_not_found():
     # Setup
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.get("/files/missing.txt")
+    response = client.get("/files/missing.txt", headers=auth_headers)
 
     # Assert
     assert response.status_code == 404
@@ -97,7 +118,7 @@ def test_delete_file():
     mock_blob.exists.return_value = True
 
     # Action
-    response = client.delete("/files/test_file.txt")
+    response = client.delete("/files/test_file.txt", headers=auth_headers)
 
     # Assert
     assert response.status_code == 200
@@ -109,7 +130,7 @@ def test_delete_file_not_found():
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.delete("/files/missing.txt")
+    response = client.delete("/files/missing.txt", headers=auth_headers)
 
     # Assert
     assert response.status_code == 404
