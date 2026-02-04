@@ -69,7 +69,7 @@ def test_list_files():
 
 def test_download_file():
     # Setup
-    mock_blob.exists.return_value = True
+    mock_bucket.get_blob.return_value = mock_blob
     mock_blob.download_as_bytes.return_value = b"test content"
     mock_blob.content_type = "text/plain"
 
@@ -80,17 +80,22 @@ def test_download_file():
     assert response.status_code == 200
     assert response.content == b"test content"
     assert "text/plain" in response.headers["content-type"]
-    mock_blob.reload.assert_called() # We added reload() in storage.py
+
+    # Verify optimization: reload and exists should NOT be called
+    mock_bucket.get_blob.assert_called_with("test_file.txt")
+    mock_blob.reload.assert_not_called()
+    mock_blob.exists.assert_not_called()
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    mock_bucket.get_blob.return_value = None
 
     # Action
     response = client.get("/files/missing.txt")
 
     # Assert
     assert response.status_code == 404
+    mock_bucket.get_blob.assert_called_with("missing.txt")
 
 def test_delete_file():
     # Setup
