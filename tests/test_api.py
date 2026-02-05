@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 # --- Mocking GCS before app import ---
 os.environ["BUCKET_NAME"] = "test-bucket"
+os.environ["API_KEY"] = "test-secret"
 mock_storage = MagicMock()
 mock_client = MagicMock()
 mock_bucket = MagicMock()
@@ -24,6 +25,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+AUTH_HEADERS = {"X-API-Key": "test-secret"}
 
 def setup_function():
     """Reset mocks before each test."""
@@ -31,13 +33,24 @@ def setup_function():
     mock_bucket.reset_mock()
     mock_blob.reset_mock()
 
+def test_auth_missing_key():
+    response = client.get("/files")
+    # FastAPI's APIKeyHeader might return 403 or 401 depending on version/config
+    assert response.status_code in [401, 403]
+    assert response.json() == {"detail": "Not authenticated"}
+
+def test_auth_invalid_key():
+    response = client.get("/files", headers={"X-API-Key": "wrong-key"})
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Could not validate credentials"}
+
 def test_upload_file():
     # Setup
     mock_blob.name = "test_file.txt"
 
     # Action
     files = {'file': ('test_file.txt', b'test content', 'text/plain')}
-    response = client.post("/upload", files=files)
+    response = client.post("/upload", files=files, headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 200
@@ -59,7 +72,7 @@ def test_list_files():
     mock_bucket.list_blobs.return_value = [mock_blob_item]
 
     # Action
-    response = client.get("/files")
+    response = client.get("/files", headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 200
@@ -74,7 +87,7 @@ def test_download_file():
     mock_blob.content_type = "text/plain"
 
     # Action
-    response = client.get("/files/test_file.txt")
+    response = client.get("/files/test_file.txt", headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 200
@@ -87,7 +100,7 @@ def test_download_file_not_found():
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.get("/files/missing.txt")
+    response = client.get("/files/missing.txt", headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 404
@@ -97,7 +110,7 @@ def test_delete_file():
     mock_blob.exists.return_value = True
 
     # Action
-    response = client.delete("/files/test_file.txt")
+    response = client.delete("/files/test_file.txt", headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 200
@@ -109,7 +122,7 @@ def test_delete_file_not_found():
     mock_blob.exists.return_value = False
 
     # Action
-    response = client.delete("/files/missing.txt")
+    response = client.delete("/files/missing.txt", headers=AUTH_HEADERS)
 
     # Assert
     assert response.status_code == 404
