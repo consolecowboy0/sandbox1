@@ -14,11 +14,19 @@ mock_storage.Client.return_value = mock_client
 mock_client.bucket.return_value = mock_bucket
 mock_bucket.blob.return_value = mock_blob
 
+# Mock google.cloud.exceptions.NotFound
+class NotFound(Exception):
+    pass
+mock_exceptions = MagicMock()
+mock_exceptions.NotFound = NotFound
+
 # Apply mocks to sys.modules
 mock_google_cloud = MagicMock()
+mock_google_cloud.exceptions = mock_exceptions
 sys.modules["google.cloud"] = mock_google_cloud
 sys.modules["google.cloud"].storage = mock_storage
 sys.modules["google.cloud.storage"] = mock_storage
+sys.modules["google.cloud.exceptions"] = mock_exceptions
 
 from fastapi.testclient import TestClient
 from app.main import app
@@ -84,7 +92,8 @@ def test_download_file():
 
 def test_download_file_not_found():
     # Setup
-    mock_blob.exists.return_value = False
+    # For download, we no longer check exists(), we catch NotFound on reload()
+    mock_blob.reload.side_effect = NotFound("File not found")
 
     # Action
     response = client.get("/files/missing.txt")

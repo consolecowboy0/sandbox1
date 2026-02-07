@@ -1,4 +1,5 @@
 from google.cloud import storage
+from google.cloud.exceptions import NotFound
 from app.config import config
 import logging
 
@@ -54,10 +55,11 @@ def download_file_from_gcs(filename):
     bucket = get_bucket()
     blob = bucket.blob(filename)
 
-    if not blob.exists():
+    try:
+        blob.reload() # Fetch metadata
+    except NotFound:
         return None, None
 
-    blob.reload() # Fetch metadata
     return blob.download_as_bytes(), blob.content_type
 
 def list_files_in_gcs():
