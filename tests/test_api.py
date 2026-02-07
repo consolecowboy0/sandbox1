@@ -56,7 +56,12 @@ def test_list_files():
     mock_blob_item.content_type = "text/plain"
     mock_blob_item.updated = "2023-01-01"
 
-    mock_bucket.list_blobs.return_value = [mock_blob_item]
+    # Mock the iterator returned by list_blobs
+    mock_iterator = MagicMock()
+    mock_iterator.__iter__.return_value = iter([mock_blob_item])
+    mock_iterator.next_page_token = "next_token_abc"
+
+    mock_bucket.list_blobs.return_value = mock_iterator
 
     # Action
     response = client.get("/files")
@@ -66,6 +71,24 @@ def test_list_files():
     data = response.json()
     assert len(data["files"]) == 1
     assert data["files"][0]["name"] == "file1.txt"
+    assert data["next_page_token"] == "next_token_abc"
+
+    # Verify call arguments
+    mock_bucket.list_blobs.assert_called_with(max_results=50, page_token=None, page_size=50)
+
+def test_list_files_pagination_params():
+    # Setup
+    mock_iterator = MagicMock()
+    mock_iterator.__iter__.return_value = iter([])
+    mock_iterator.next_page_token = None
+    mock_bucket.list_blobs.return_value = mock_iterator
+
+    # Action
+    response = client.get("/files?max_results=10&page_token=abc")
+
+    # Assert
+    assert response.status_code == 200
+    mock_bucket.list_blobs.assert_called_with(max_results=10, page_token="abc", page_size=10)
 
 def test_download_file():
     # Setup
